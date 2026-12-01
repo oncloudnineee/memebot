@@ -1,0 +1,9 @@
+.env
+data/
+config.yaml
+.venv/
+__pycache__/
+.pytest_cache/
+*.db
+*.db-*
+.claude/

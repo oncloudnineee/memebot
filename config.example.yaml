@@ -1,0 +1,216 @@
+# memebot strategy settings. Copy to config.yaml and edit.
+# Secrets (API keys, private key) do NOT go here: they live in .env.
+# Any unknown key is an error, so typos can't silently fall back to defaults.
+
+# paper = simulated trades priced with real Jupiter quotes (default, no wallet needed).
+# live  = real money. ALSO requires LIVE_TRADING_CONFIRM=I_UNDERSTAND_THIS_CAN_LOSE_MONEY
+#         and SOLANA_PRIVATE_KEY in .env, otherwise the bot refuses to start.
+mode: paper
+
+# Hard spending limits. The bot checks all of these before EVERY buy.
+limits:
+  max_trade_sol: 0.1            # largest single buy
+  min_trade_sol: 0.02           # smallest buy worth making (smaller = skip)
+  max_daily_spend_sol: 0.5      # total bought per UTC day (incl. fees)
+  max_open_positions: 3
+  max_total_exposure_sol: 0.3   # cost basis of everything currently held
+  daily_loss_limit_sol: 0.2     # realized today + open losses; stop buying until next UTC day
+  max_total_loss_sol: 0.5       # all-time realized + open losses; PERMANENT kill switch until
+                                # you run `reset-kill-switch`
+  min_sol_reserve: 0.03         # never let the wallet drop below this (fees to exit positions)
+  live_fee_estimate_sol: 0.003  # per live buy: priority fees + token-account rent (~0.002)
+
+x:
+  provider: twitterapi_io       # twitterapi_io (~$0.15 / 1k posts) | x_official ($0.005 / post + $0.010 / user)
+  daily_cap_usd: 4.0            # hard cap. When hit: no more X reads and no new trades until next UTC day
+  # Searched every scan for posts sharing Solana contract addresses. The bot adds the time window itself.
+  # X search ignores punctuation ("CA:" would match the everyday word "ca"), so links are matched with url:.
+  discovery_queries:
+    - "url:pump.fun OR url:dexscreener.com OR url:gmgn.ai OR url:axiom.trade OR url:solscan.io OR url:birdeye.so OR ((CA OR contract) (pump OR solana OR sol) (gem OR launch OR ape OR moon OR send))"
+  discovery_max_pages: 2        # twitterapi.io pages hold up to 20 posts ($0.003 per full page)
+  lookup_max_pages: 3           # per coin, per search (contract address and $CASHTAG)
+  # Rough twitterapi.io budget: discovery 2 pages x 480 scans/day = ~$2.90/day;
+  # each coin lookup costs up to ~$0.018. The cap protects you either way.
+  twitterapi_io_cost_per_post_usd: 0.00015
+  twitterapi_io_min_cost_per_request_usd: 0.00015
+  twitterapi_io_page_size: 20
+  x_official_cost_per_post_usd: 0.005
+  x_official_cost_per_user_usd: 0.010
+  x_official_max_results: 20    # 10-100; each page can cost max_results x ($0.005 + $0.010)
+
+discovery:
+  interval_sec: 180             # scan every 3 minutes
+  max_candidates_per_scan: 25   # coins checked against DexScreener/RugCheck per scan
+  max_social_lookups_per_scan: 4  # coins that get the (paid) X lookup per scan
+  rank_window_min: 30           # rank coins by distinct accounts posting them over this window
+  use_dexscreener_boosts: true  # secondary discovery source (free)
+  max_boost_candidates: 10
+  max_dex_link_resolutions: 5   # dexscreener links carry pair ids; resolve at most this many per scan
+
+safety:                         # ANY failure = reject. Missing data = reject.
+  max_risk_score_normalised: 35
+  min_lp_locked_pct: 90         # liquidity-weighted across the coin's pools
+  max_top10_pct: 30             # top 10 holders, excluding pool/locker accounts
+  max_single_holder_pct: 8
+  honeypot_test_sol: 0.05       # quote a buy of this size, then quote selling the tokens back
+  max_roundtrip_loss_pct: 8
+  max_buy_price_impact_pct: 3
+  cache_ttl_sec: 600
+  recheck_interval_sec: 600     # held coins are re-checked this often
+
+market:                         # DexScreener filters (main pair = deepest pool with the coin as base)
+  min_liquidity_usd: 30000
+  min_mcap_usd: 150000
+  max_mcap_usd: 25000000
+  min_pair_age_min: 30
+  max_pair_age_days: 7
+  min_volume_h1_usd: 40000
+  min_txns_h1: 150
+  min_buy_sell_ratio_h1: 1.05
+  max_buy_sell_ratio_h1: 3      # far more buys than sells = one-sided pump (often bots before a dump)
+  min_price_change_h1_pct: 0
+  max_price_change_h1_pct: 250
+  max_price_change_m5_pct: 35   # don't chase vertical candles
+  max_vol_liq_ratio_h1: 8       # above this looks like wash trading / a thin pool that's easy to dump
+
+social:                         # scored from X posts in the last window_min minutes
+  window_min: 60
+  accel_recent_min: 15          # acceleration = last 15 min vs. the previous 45 min
+  quality_min_followers: 1000
+  quality_min_account_age_days: 180
+  spam_dup_text_count: 3        # same text posted this many times = spam
+  spam_min_account_age_days: 30
+  spam_min_followers: 20
+  spam_max_cashtags: 5          # posts shilling this many cashtags = spam
+  spam_max_contract_addresses: 3
+  max_spam_ratio: 0.45          # hard reject above
+  max_single_author_share: 0.30 # hard reject if one account wrote more than this share of posts
+  min_distinct_authors: 8       # hard reject below (cashtag-only authors count half)
+  min_quality_authors: 2        # hard reject below
+  cashtag_weight: 0.5           # cashtag-only posts count at half weight
+  min_ticker_len: 3
+  slowdown_accel_ratio: 0.7     # if recent posting rate < 70% of earlier rate...
+  slowdown_multiplier: 0.5      # ...cut the social score in half
+  generic_tickers: [SOL, AI, DOG, PEPE, CAT, BTC, ETH, USDC, USDT, BONK, WIF, MEME, PUMP, MOON,
+                    TRUMP, ELON, INU, DOGE, FROG, BASED, GM, WAGMI, APE, BULL, BEAR, CHAD, COIN,
+                    TOKEN, GEM, SHIB, BABY]
+
+entry:
+  min_social_score: 60
+  min_market_score: 55
+  min_combined_score: 68
+  social_weight: 0.55           # combined = 0.55 x social + 0.45 x market
+  confirmations_required: 2     # must pass on 2 scans in a row...
+  confirmation_window_sec: 600  # ...no more than 10 minutes apart
+  rebuy_cooldown_hours: 24
+  slippage_bps: 300
+
+exit:
+  check_interval_sec: 20        # each check uses a real Jupiter sell quote for the full position
+  stop_loss_pct: -25
+  take_profit_steps:            # each step sells that share of what's LEFT
+    - {gain_pct: 50, sell_fraction: 0.40}
+    - {gain_pct: 120, sell_fraction: 0.40}
+    - {gain_pct: 300, sell_fraction: 0.50}
+  breakeven_after_first_tp: true
+  trailing_activate_pct: 30     # once up this much...
+  trailing_drawdown_pct: 22     # ...sell everything if price falls this far from its peak
+  stale_after_min: 45           # after this, sell if up less than stale_min_gain_pct
+  stale_min_gain_pct: 8
+  max_hold_hours: 24            # always sell after this
+  slippage_bps: 500
+  emergency_slippage_bps: 1500  # used for emergency exits
+  max_slippage_bps: 4000        # urgent sells (stops) that keep failing escalate up to this
+  gap_emergency_pct: 15         # stop already 15+ points past its trigger (a crash): emergency slippage at once
+  emergency_liquidity_drop_pct: 35
+  emergency_sell_buy_ratio_m5: 3  # 5m sells >= 3x buys while price is falling
+  social_fade_exit: false       # costs X lookups on held coins
+  social_fade_score: 25
+  social_fade_check_min: 15
+  sell_retries: 3               # retries after the first attempt, each with a fresh quote
+  retry_delay_sec: 2.0
+
+paper:
+  starting_balance_sol: 1.0
+  simulated_fee_lamports: 100000  # 0.0001 SOL network + priority fee per simulated swap
+  extra_slippage_bps: 50          # fills are 0.5% worse than the quote, to stay honest
+
+research:                       # outcome tracking for `memebot review` (free GeckoTerminal price history)
+  enabled: true                 # never trades and never blocks trading
+  observe_every_hours: 6        # one observation per coin per stage per this many hours
+  horizon_hours: 24             # each observation is followed for this long
+  candle_minutes: 5             # 1, 5 or 15
+  fetch_interval_sec: 60
+  fetch_batch: 20
+  fetch_rate_per_sec: 0.08      # keyless GeckoTerminal allows ~5-6 calls/min per IP (~280 coins/hour)
+  max_fetch_attempts: 3
+  sim_cost_pct: 2.0             # fees + slippage deducted from every replayed trade
+  store_candles: true           # keep each observation's 24 h of candles for `memebot lab`
+  candle_retention_days: 45
+  enrich_safety: true           # RugCheck (free) coins the market filters rejected, so the lab knows their safety
+  enrich_batch: 8               # per minute
+
+ai:                             # Claude reads the X posts about a coin: real community or one group pushing it?
+  enabled: false                # needs ANTHROPIC_API_KEY in .env (deploy/keys.sh)
+  mode: shadow                  # shadow = record the verdict only; filter = also reject coins at/above max_risk
+  model: claude-opus-5-5
+  effort: low                   # a short classification: low effort is plenty
+  max_posts: 40
+  reuse_min: 20                 # re-checks within 20 min reuse the verdict (no new call)
+  daily_cap_usd: 1.5            # hard stop per UTC day (~2-3 cents per check)
+  max_risk: 70                  # filter mode: reject at or above this risk (0-100)
+
+helius:                         # paid Solana data (Developer plan): holder funding clusters + live trade events
+  enabled: false                # needs HELIUS_API_KEY in .env (deploy/keys.sh)
+  mode: shadow                  # shadow = record only; filter = also reject coins over the limits below
+  top_holders: 12               # top holders (pools/lockers excluded) whose first funder is looked up (100 credits each, cached)
+  daily_credit_cap: 250000      # plan has 10M credits/month
+  max_cluster_pct: 20           # filter mode: wallets sharing one funder may hold at most this % of supply
+  max_fresh_pct: 30             # filter mode: wallets funded in the last day may hold at most this %
+  stream_exits: true            # live trades on held coins trigger the exit check within seconds
+  stream_min_check_sec: 3       # ...at most this often per coin (each check is one Jupiter quote)
+
+copy:                           # wallet copier - PAPER ONLY (fake money, real prices); needs helius.enabled
+  enabled: false
+  max_wallets: 15               # followed wallets, re-picked every 24 h from coins that pumped vs crashed
+  extra_wallets: []             # wallets you want followed regardless (e.g. ["Abc...xyz"])
+  min_winners: 3                # a wallet must have bought 3+ different winners early...
+  min_hit_rate: 0.65            # ...and 65%+ of its early buys were winners (50% = luck here)
+  min_source_sol: 0.1           # ignore their buys smaller than this
+  trade_sol: 0.05               # paper size per copy
+  max_open: 5
+  starting_balance_sol: 2.0     # the copy book's own fake balance
+  mirror_sell_fraction: 0.5     # they sold half or more of it: we sell everything
+  max_signals_per_day: 80
+
+telegram:                       # needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in .env
+  enabled: false
+  notify_rejections_min_combined: 60  # alert when a coin this strong gets rejected
+  daily_summary_hour_utc: 0
+
+storage:
+  db_path: /data/memebot.db     # use ./data/memebot.db when running outside Docker
+
+http:
+  timeout_sec: 15
+  connect_timeout_sec: 5
+  max_retries: 3
+  backoff_base_sec: 1.0
+  backoff_max_sec: 30
+  default_rate_per_sec: 2.0
+  host_timeouts_sec:            # longer read timeouts (seconds) for slower APIs
+    api.twitterapi.io: 30       # its searches sometimes take >15 s
+  host_rate_limits:             # requests per second, per host
+    api.dexscreener.com: 4.0
+    api.rugcheck.xyz: 2.0
+    api.jup.ag: 0.9             # free key = 1/s (keyless is forced down to 0.45/s)
+    api.twitterapi.io: 1.0      # accounts that never topped up are limited to 1 per 5 s: use 0.2
+    api.x.com: 0.5
+    api.telegram.org: 1.0
+
+logging:
+  level: INFO
+  json: true                    # structured JSON lines (set false for readable console output)
+  file: auto                    # also log to logs/memebot.log beside the database (survives redeploys); "" = off
+  file_max_mb: 20               # rotate at this size...
+  file_backups: 10              # ...keeping this many old files (at most ~220 MB in total)

@@ -1,0 +1,15 @@
+services:
+  memebot:
+    build: .
+    image: memebot:latest
+    container_name: memebot
+    restart: unless-stopped
+    env_file: .env            # secrets: API keys, private key (live only), Telegram
+    volumes:
+      - ./data:/data          # config.yaml + memebot.db live here and survive restarts/rebuilds
+    stop_grace_period: 60s    # give an in-flight trade time to finish on `docker compose down`
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"

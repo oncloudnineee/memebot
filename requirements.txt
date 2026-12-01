@@ -1,0 +1,7 @@
+httpx==0.28.1
+PyYAML==6.0.3
+solders==0.29.0
+python-dotenv==1.2.4
+numpy==2.5.3
+anthropic==2.15.0
+websockets==17.4

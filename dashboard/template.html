@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memebot Dashboard</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface-1: #fcfcfb; --surface-2: #f3f2ee;
+  --ink-1: #0b0b0b; --ink-2: #52514e; --ink-3: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,0.10);
+  --series-1: #2a78d6; --series-1-track: #cde2fb; --series-2: #eb6834;
+  --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
+  --up-text: #006300; --down-text: #c03030; --live: #d03b3b; --paper: #2a78d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface-1: #1a1a19; --surface-2: #232321;
+    --ink-1: #f0efec; --ink-2: #c3c2b7; --ink-3: #898781;
+    --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+    --series-1: #3987e5; --series-1-track: #24364d; --series-2: #d95926;
+    --up-text: #0ca30c; --down-text: #e66767; --live: #e66767; --paper: #3987e5;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface-1: #1a1a19; --surface-2: #232321;
+  --ink-1: #f0efec; --ink-2: #c3c2b7; --ink-3: #898781;
+  --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+  --series-1: #3987e5; --series-1-track: #24364d; --series-2: #d95926;
+  --up-text: #0ca30c; --down-text: #e66767; --live: #e66767; --paper: #3987e5;
+}
+* { box-sizing: border-box; }
+html { background: var(--page); }
+body { margin: 0; background: var(--page); color: var(--ink-1);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: inherit; text-decoration-color: var(--axis); text-underline-offset: 2px; }
+a:hover { text-decoration-color: var(--ink-2); }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 20px 16px 48px; }
+header.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; }
+header.top h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 650; letter-spacing: 0.04em; color: #fff; }
+.pill.live { background: var(--live); } .pill.paper { background: var(--paper); }
+.status { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.good { background: var(--good); } .dot.warning { background: var(--warning); }
+.dot.critical { background: var(--critical); } .dot.muted { background: var(--ink-3); }
+.spacer { flex: 1; }
+.meta { color: var(--ink-3); font-size: 12px; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 9px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: transparent; color: var(--ink-2); font: inherit; font-size: 13px;
+  padding: 5px 12px; border-radius: 7px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface-1); color: var(--ink-1); font-weight: 600;
+  box-shadow: 0 0 0 1px var(--ring); }
+.btn { border: 0; background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: 12px;
+  padding: 4px 10px; border-radius: 7px; cursor: pointer; }
+.btn:hover { color: var(--ink-1); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 16px; }
+.banner { border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; display: flex; gap: 10px; align-items: flex-start;
+  background: var(--surface-1); box-shadow: 0 0 0 1px var(--ring); }
+.banner.critical { box-shadow: 0 0 0 2px var(--critical); } .banner.warning { box-shadow: 0 0 0 2px var(--warning); }
+.banner .icon { font-weight: 700; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile { background: var(--surface-1); border-radius: 12px; padding: 14px 16px; box-shadow: 0 0 0 1px var(--ring); min-width: 0; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 24px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
+.tile.hero .value { font-size: 40px; line-height: 1.1; }
+.tile .unit { font-size: 0.5em; font-weight: 500; color: var(--ink-2); }
+.tile .sub { color: var(--ink-3); font-size: 12px; margin-top: 4px; }
+.up { color: var(--up-text); } .down { color: var(--down-text); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 16px; margin-bottom: 16px; }
+.card { background: var(--surface-1); border-radius: 12px; padding: 14px 16px 16px; box-shadow: 0 0 0 1px var(--ring); min-width: 0; }
+.card.full { grid-column: 1 / -1; }
+.card-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+.card-head h2 { font-size: 15px; margin: 0; font-weight: 620; }
+.card-head .desc { color: var(--ink-3); font-size: 12px; margin-top: 2px; }
+.card-head .spacer { flex: 1; }
+.chart { width: 100%; min-height: 40px; }
+.chart svg { display: block; overflow: visible; }
+.tablebox { display: none; overflow-x: auto; }
+.card.show-table .chart { display: none; } .card.show-table .tablebox { display: block; }
+.empty { color: var(--ink-3); padding: 28px 8px; text-align: center; font-size: 13px; }
+svg .grid-line { stroke: var(--grid); stroke-width: 1; }
+svg .axis-line { stroke: var(--axis); stroke-width: 1; }
+svg .tick { fill: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg .end-label { fill: var(--ink-1); font-size: 12px; font-weight: 600; }
+svg .ref-label { fill: var(--ink-2); font-size: 11px; }
+svg .line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+svg .area { fill: var(--series-1); fill-opacity: 0.1; stroke: none; }
+svg .end-dot { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2; }
+svg .crosshair { stroke: var(--ink-3); stroke-width: 1; }
+svg .ref-line { stroke: var(--critical); stroke-width: 1; }
+svg .bar.s1 { fill: var(--series-1); } svg .bar.good { fill: var(--good); } svg .bar.critical { fill: var(--critical); }
+svg .bar.hot { opacity: 0.75; }
+svg .hit { fill: transparent; cursor: default; outline: none; }
+.hbars { display: grid; gap: 7px; }
+.hrow { display: grid; grid-template-columns: minmax(120px, 38%) 1fr auto; gap: 10px; align-items: center; outline: none; border-radius: 6px; }
+.hrow:hover .hfill, .hrow:focus .hfill { opacity: 0.8; }
+.hrow:focus-visible { box-shadow: 0 0 0 2px var(--series-1); }
+.hlabel { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.hlabel small { color: var(--ink-3); }
+.htrack { position: relative; height: 14px; }
+.hfill { position: absolute; top: 0; height: 14px; }
+.hfill.pos { border-radius: 0 4px 4px 0; } .hfill.neg { border-radius: 4px 0 0 4px; }
+.hzero { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--axis); }
+.hvalue { font-size: 13px; font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
+.meters { display: grid; gap: 12px; }
+.meter-top { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+.meter-top .name { color: var(--ink-2); }
+.meter-top .fig { margin-left: auto; font-variant-numeric: tabular-nums; }
+.meter-track { height: 8px; border-radius: 999px; background: var(--series-1-track); margin-top: 5px; overflow: hidden; }
+.meter-fill { height: 100%; border-radius: 999px; }
+.meter-note { font-size: 12px; margin-left: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--ink-2); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
+td { padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl-scroll { overflow-x: auto; }
+.health { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.health li { display: flex; gap: 10px; align-items: center; }
+.health .what { color: var(--ink-2); min-width: 170px; }
+.health .icon { width: 18px; text-align: center; font-weight: 700; }
+.icon.good { color: var(--good); } .icon.warning { color: #b07800; } .icon.critical { color: var(--critical); }
+:root[data-theme="dark"] .icon.warning { color: var(--warning); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .icon.warning { color: var(--warning); } }
+.note { color: var(--ink-3); font-size: 12px; margin-top: 10px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); margin: 2px 0 8px; flex-wrap: wrap; }
+.legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+#tip { position: fixed; z-index: 10; pointer-events: none; background: var(--surface-1); color: var(--ink-1);
+  border-radius: 8px; padding: 8px 10px; box-shadow: 0 0 0 1px var(--ring), 0 6px 20px rgba(0,0,0,0.18);
+  font-size: 12px; max-width: 320px; display: none; }
+#tip .v { font-size: 14px; font-weight: 650; }
+#tip .l { color: var(--ink-2); }
+footer { color: var(--ink-3); font-size: 12px; margin-top: 24px; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="tip" role="tooltip"></div>
+<script>
+(() => {
+"use strict";
+const RAW = /*__DATA__*/null;
+
+// ------------------------------------------------------------------ helpers (all text goes in via textContent)
+const SVGNS = "http://www.w3.org/2000/svg";
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return e;
+}
+function sv(tag, attrs, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+const MINUS = "−";
+const num = (v) => typeof v === "number" && isFinite(v);
+const sign = (v) => (v > 0 ? "+" : v < 0 ? MINUS : "");
+const fixed = (v, d) => Math.abs(v).toFixed(d);
+const fSol = (v, d = 4) => (num(v) ? `${v < 0 ? MINUS : ""}${fixed(v, d)} SOL` : "–");
+const fSolS = (v, d = 4) => (num(v) ? `${sign(v)}${fixed(v, d)} SOL` : "–");
+const fUsd = (v) => (num(v) ? `${v < 0 ? MINUS : ""}$${fixed(v, 2)}` : "");
+const fUsdS = (v) => (num(v) ? `${sign(v)}$${fixed(v, 2)}` : "");
+const fPct = (v, d = 1) => (num(v) ? `${sign(v)}${fixed(v, d)}%` : "–");
+const fPlain = (v, d = 0) => (num(v) ? `${v.toFixed(d)}%` : "–");
+const fInt = (v) => (num(v) ? Math.round(v).toLocaleString() : "–");
+const dirClass = (v) => (num(v) ? (v > 0 ? "up" : v < 0 ? "down" : "") : "");
+const fTime = (ts) => (num(ts) ? new Date(ts * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "–");
+const fDay = (ts) => new Date(ts * 1000).toLocaleDateString([], { month: "short", day: "numeric" });
+const fClock = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function fAgo(ts, now) {
+  if (!num(ts)) return "–";
+  const s = Math.max(0, now - ts);
+  if (s < 90) return `${Math.round(s)} s ago`;
+  if (s < 5400) return `${Math.round(s / 60)} min ago`;
+  if (s < 172800) return `${(s / 3600).toFixed(1)} h ago`;
+  return `${Math.round(s / 86400)} days ago`;
+}
+function fDur(min) {
+  if (!num(min)) return "–";
+  if (min < 90) return `${Math.round(min)} min`;
+  if (min < 2880) return `${(min / 60).toFixed(1)} h`;
+  return `${(min / 1440).toFixed(1)} days`;
+}
+const isMint = (m) => typeof m === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m);
+function coinCell(symbol, mint) {
+  const name = symbol || (mint ? mint.slice(0, 6) + "…" : "?");
+  return isMint(mint) ? el("a", { href: `https://dexscreener.com/solana/${mint}`, target: "_blank", rel: "noopener noreferrer", text: name, title: mint }) : name;
+}
+function niceTicks(lo, hi, n = 4) {
+  if (!(hi > lo)) { const d = Math.abs(lo) * 0.1 || 1; lo -= d; hi += d; }
+  const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw)), r = raw / mag;
+  const step = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag;
+  const out = [];
+  for (let v = Math.floor(lo / step + 1e-9) * step; ; v += step) {
+    out.push(+v.toFixed(12));
+    if (v >= hi - step * 1e-9 || out.length > 20) break;
+  }
+  return { ticks: out, step };
+}
+const decimalsFor = (step) => Math.min(6, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
+function timeTicks(t0, t1, n) {
+  const span = Math.max(1, t1 - t0);
+  const steps = [600, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800];
+  const step = steps.find((s) => span / s <= n) || 604800 * Math.ceil(span / 604800 / n);
+  const out = [];
+  for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) out.push(t);
+  return { ticks: out, fmt: step >= 86400 ? fDay : fClock };
+}
+
+// ------------------------------------------------------------------ tooltip
+const tip = document.getElementById("tip");
+function showTip(x, y, lines) {
+  tip.replaceChildren(...lines.map((l, i) => el("div", { class: i === 0 ? "v" : "l", text: l })));
+  tip.style.display = "block";
+  const r = tip.getBoundingClientRect(), pad = 12;
+  let left = x + 14, top = y + 14;
+  if (left + r.width > innerWidth - pad) left = x - r.width - 14;
+  if (top + r.height > innerHeight - pad) top = y - r.height - 14;
+  tip.style.left = `${Math.max(pad, left)}px`;
+  tip.style.top = `${Math.max(pad, top)}px`;
+}
+const hideTip = () => { tip.style.display = "none"; };
+function tipFor(node, lines, onEnter, onLeave) {
+  node.addEventListener("pointermove", (e) => { showTip(e.clientX, e.clientY, lines); onEnter && onEnter(); });
+  node.addEventListener("pointerleave", () => { hideTip(); onLeave && onLeave(); });
+  node.addEventListener("focus", () => { const b = node.getBoundingClientRect(); showTip(b.left + b.width / 2, b.top, lines); onEnter && onEnter(); });
+  node.addEventListener("blur", () => { hideTip(); onLeave && onLeave(); });
+}
+
+// ------------------------------------------------------------------ charts
+function emptyState(box, text) { box.replaceChildren(el("div", { class: "empty", text })); }
+
+function lineChart(box, pts, o) {
+  if (!pts.length) return emptyState(box, o.empty || "No data yet.");
+  const W = Math.max(300, box.clientWidth), H = o.height || 210, m = { l: 62, r: 78, t: 12, b: 26 };
+  let x0 = pts[0].t, x1 = pts[pts.length - 1].t;
+  const span = x1 - x0;
+  if (span < 3600) { x0 -= 1800; x1 += 1800; }
+  const vals = pts.map((p) => p.v).concat(o.zero ? [0] : []);
+  const yt = niceTicks(Math.min(...vals), Math.max(...vals), 4);
+  const y0 = yt.ticks[0], y1 = yt.ticks[yt.ticks.length - 1], dec = decimalsFor(yt.step);
+  const sx = (t) => m.l + ((t - x0) / (x1 - x0)) * (W - m.l - m.r);
+  const sy = (v) => m.t + (1 - (v - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
+  const s = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.title });
+  for (const v of yt.ticks) {
+    s.append(sv("line", { class: v === 0 && o.zero ? "axis-line" : "grid-line", x1: m.l, x2: W - m.r, y1: sy(v), y2: sy(v) }));
+    s.append(sv("text", { class: "tick", x: m.l - 8, y: sy(v) + 4, "text-anchor": "end" }, (o.tick || ((x) => x.toFixed(dec)))(v, dec)));
+  }
+  const tt = timeTicks(x0, x1, Math.max(2, Math.floor((W - m.l - m.r) / 110)));
+  for (const t of tt.ticks) s.append(sv("text", { class: "tick", x: sx(t), y: H - 6, "text-anchor": "middle" }, tt.fmt(t)));
+  let d = "";
+  pts.forEach((p, i) => {
+    if (i === 0) d = `M${sx(p.t)},${sy(p.v)}`;
+    else d += o.step ? `H${sx(p.t)}V${sy(p.v)}` : `L${sx(p.t)},${sy(p.v)}`;
+  });
+  const base = o.zero ? sy(Math.min(Math.max(0, y0), y1)) : sy(y0);
+  if (pts.length > 1 && span >= 600) s.append(sv("path", { class: "area", d: `${d}V${base}H${sx(pts[0].t)}Z` }));
+  s.append(sv("path", { class: "line", d }));
+  const last = pts[pts.length - 1];
+  s.append(sv("circle", { class: "end-dot", cx: sx(last.t), cy: sy(last.v), r: 4 }));
+  s.append(sv("text", { class: "end-label", x: sx(last.t) + 9, y: sy(last.v) + 4 }, o.endLabel ? o.endLabel(last.v) : last.v.toFixed(4)));
+  const cross = sv("line", { class: "crosshair", y1: m.t, y2: H - m.b, visibility: "hidden" });
+  const hot = sv("circle", { class: "end-dot", r: 4, visibility: "hidden" });
+  s.append(cross, hot);
+  const hit = sv("rect", { class: "hit", x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b });
+  hit.addEventListener("pointermove", (e) => {
+    const rect = s.getBoundingClientRect(), t = x0 + ((e.clientX - rect.left - m.l) / (W - m.l - m.r)) * (x1 - x0);
+    let best = pts[0];
+    for (const p of pts) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
+    cross.setAttribute("x1", sx(best.t)); cross.setAttribute("x2", sx(best.t)); cross.setAttribute("visibility", "visible");
+    hot.setAttribute("cx", sx(best.t)); hot.setAttribute("cy", sy(best.v)); hot.setAttribute("visibility", "visible");
+    showTip(e.clientX, e.clientY, o.tip(best));
+  });
+  hit.addEventListener("pointerleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); hot.setAttribute("visibility", "hidden"); });
+  s.append(hit);
+  box.replaceChildren(s);
+}
+
+function barPath(x, yTop, w, h, up) {
+  const r = Math.min(4, w / 2, h);
+  if (h <= 0) return "";
+  const yb = yTop + h;
+  return up
+    ? `M${x},${yb}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + w - r}Q${x + w},${yTop} ${x + w},${yTop + r}V${yb}Z`
+    : `M${x},${yTop}H${x + w}V${yb - r}Q${x + w},${yb} ${x + w - r},${yb}H${x + r}Q${x},${yb} ${x},${yb - r}Z`;
+}
+
+function columnChart(box, items, o) {
+  if (!items.length) return emptyState(box, o.empty || "No data yet.");
+  const W = Math.max(300, box.clientWidth), H = o.height || 210, m = { l: 62, r: 14, t: 14, b: 26 };
+  const vals = items.map((i) => i.v).concat([0], o.ref ? [o.ref.v] : []);
+  const yt = niceTicks(Math.min(...vals), Math.max(...vals), 4);
+  const y0 = yt.ticks[0], y1 = yt.ticks[yt.ticks.length - 1], dec = decimalsFor(yt.step);
+  const sy = (v) => m.t + (1 - (v - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
+  const band = (W - m.l - m.r) / items.length, bw = Math.max(2, Math.min(24, band * 0.7));
+  const s = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.title });
+  for (const v of yt.ticks) {
+    s.append(sv("line", { class: v === 0 ? "axis-line" : "grid-line", x1: m.l, x2: W - m.r, y1: sy(v), y2: sy(v) }));
+    s.append(sv("text", { class: "tick", x: m.l - 8, y: sy(v) + 4, "text-anchor": "end" }, (o.tick || ((x) => x.toFixed(dec)))(v, dec)));
+  }
+  const every = Math.max(1, Math.ceil(items.length / Math.max(1, Math.floor((W - m.l - m.r) / 64))));
+  items.forEach((it, i) => {
+    const cx = m.l + i * band + band / 2, x = cx - bw / 2;
+    const top = sy(Math.max(it.v, 0)), bottom = sy(Math.min(it.v, 0));
+    const cls = o.signed ? (it.v >= 0 ? "good" : "critical") : "s1";
+    const bar = sv("path", { class: `bar ${cls}`, d: barPath(x, top, bw, bottom - top, it.v >= 0) });
+    s.append(bar);
+    if (i % every === 0) s.append(sv("text", { class: "tick", x: cx, y: H - 6, "text-anchor": "middle" }, it.label.length > 10 ? it.label.slice(0, 9) + "…" : it.label));
+    const hit = sv("rect", { class: "hit", x: m.l + i * band, y: m.t, width: band, height: H - m.t - m.b, tabindex: 0 });
+    tipFor(hit, it.tip, () => bar.classList.add("hot"), () => bar.classList.remove("hot"));
+    s.append(hit);
+  });
+  if (o.ref) {
+    s.append(sv("line", { class: "ref-line", x1: m.l, x2: W - m.r, y1: sy(o.ref.v), y2: sy(o.ref.v) }));
+    s.append(sv("text", { class: "ref-label", x: W - m.r, y: sy(o.ref.v) - 5, "text-anchor": "end" }, o.ref.label));
+  }
+  box.replaceChildren(s);
+}
+
+function hbars(box, rows, o) {
+  if (!rows.length) return emptyState(box, o.empty || "No data yet.");
+  const wrap = el("div", { class: "hbars" });
+  const max = Math.max(...rows.map((r) => Math.abs(r.v)), 1e-9);
+  for (const r of rows) {
+    const track = el("div", { class: "htrack" });
+    const pct = (Math.abs(r.v) / max) * (o.signed ? 50 : 100);
+    if (o.signed) {
+      track.append(el("div", { class: "hzero", style: "left:50%" }));
+      const f = el("div", { class: `hfill ${r.v >= 0 ? "pos" : "neg"}` });
+      f.style.background = r.v >= 0 ? "var(--good)" : "var(--critical)";
+      f.style.width = `${pct}%`;
+      f.style.left = r.v >= 0 ? "50%" : `${50 - pct}%`;
+      track.append(f);
+    } else {
+      const f = el("div", { class: "hfill pos" });
+      f.style.background = o.color || "var(--series-1)";
+      f.style.width = `${Math.max(pct, r.v > 0 ? 0.6 : 0)}%`;
+      f.style.left = "0";
+      track.append(f);
+    }
+    const row = el("div", { class: "hrow", tabindex: 0 },
+      el("div", { class: "hlabel" }, r.label, r.sub ? el("small", { text: ` ${r.sub}` }) : null),
+      track,
+      el("div", { class: `hvalue ${o.signed ? dirClass(r.v) : ""}`, text: o.fmt(r.v) }));
+    tipFor(row, r.tip || [o.fmt(r.v), r.label]);
+    wrap.append(row);
+  }
+  box.replaceChildren(wrap);
+}
+
+function meters(box, rows) {
+  const wrap = el("div", { class: "meters" });
+  for (const r of rows) {
+    const ratio = r.limit > 0 ? Math.max(0, r.used) / r.limit : 0;
+    const sev = ratio >= 1 ? "critical" : ratio >= 0.85 ? "critical" : ratio >= 0.6 ? "warning" : "ok";
+    const fill = el("div", { class: "meter-fill" });
+    fill.style.width = `${Math.min(100, ratio * 100)}%`;
+    fill.style.background = sev === "ok" ? "var(--series-1)" : `var(--${sev})`;
+    const note = sev === "ok" ? null : el("span", { class: `meter-note icon ${sev}`, text: ratio >= 1 ? "■ limit reached" : sev === "critical" ? "▲ near limit" : "▲ over 60%" });
+    wrap.append(el("div", {},
+      el("div", { class: "meter-top" }, el("span", { class: "name", text: r.label }), note,
+        el("span", { class: "fig", text: `${r.fmt(r.used)} of ${r.fmt(r.limit)}` })),
+      el("div", { class: "meter-track", role: "meter", "aria-valuemin": 0, "aria-valuemax": r.limit, "aria-valuenow": r.used, "aria-label": r.label }, fill),
+      r.desc ? el("div", { class: "note", style: "margin-top:3px", text: r.desc }) : null));
+  }
+  box.replaceChildren(wrap);
+}
+
+function table(cols, rows, empty) {
+  if (!rows.length) return el("div", { class: "empty", text: empty || "Nothing to show." });
+  const head = el("tr", {}, cols.map((c) => el("th", { class: c.num ? "num" : null, text: c.label })));
+  const body = rows.map((r) => el("tr", {}, cols.map((c) => {
+    const raw = c.get(r), v = c.fmt ? c.fmt(raw, r) : raw;
+    return el("td", { class: [c.num ? "num" : "", c.dir ? dirClass(raw) : ""].join(" ").trim() || null }, v instanceof Node ? v : (v == null ? "–" : String(v)));
+  })));
+  return el("div", { class: "tbl-scroll" }, el("table", {}, el("thead", {}, head), el("tbody", {}, body)));
+}
+
+// ------------------------------------------------------------------ layout pieces
+const redraws = [];
+function card(title, desc, opts = {}) {
+  const c = el("section", { class: `card${opts.full ? " full" : ""}` });
+  const head = el("div", { class: "card-head" }, el("div", {}, el("h2", { text: title }), desc ? el("div", { class: "desc", text: desc }) : null), el("div", { class: "spacer" }));
+  c.append(head);
+  if (opts.chart) {
+    const box = el("div", { class: "chart" });
+    c.append(box);
+    if (opts.table) {
+      const tb = el("div", { class: "tablebox" });
+      c.append(tb);
+      head.append(el("button", { class: "btn", type: "button", "aria-pressed": "false", text: "Table", onclick: (e) => {
+        const on = c.classList.toggle("show-table");
+        e.currentTarget.setAttribute("aria-pressed", String(on));
+        e.currentTarget.textContent = on ? "Chart" : "Table";
+        if (on) tb.replaceChildren(opts.table()); else opts.chart(box);
+      } }));
+    }
+    redraws.push(() => { if (!c.classList.contains("show-table") && box.isConnected) opts.chart(box); });
+    queueMicrotask(() => opts.chart(box));
+  }
+  if (opts.body) for (const b of [].concat(opts.body)) if (b) c.append(b);
+  return c;
+}
+function tile(label, value, sub, cls, hero) {
+  const unit = / SOL$/.test(value) ? " SOL" : "";
+  return el("div", { class: `tile${hero ? " hero" : ""}` }, el("div", { class: "label", text: label }),
+    el("div", { class: `value ${cls || ""}` }, unit ? value.slice(0, -4) : value, unit ? el("span", { class: "unit", text: unit }) : null),
+    sub ? el("div", { class: "sub", text: sub }) : null);
+}
+
+// ------------------------------------------------------------------ page
+let theme = "auto";
+try { theme = localStorage.getItem("memebot-theme") || "auto"; } catch (_) {}
+function applyTheme() {
+  if (theme === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+}
+applyTheme();
+
+const app = document.getElementById("app");
+if (!RAW || !RAW.bot) {
+  app.append(el("header", { class: "top" }, el("h1", { text: "Memebot" })),
+    el("div", { class: "banner critical" }, el("span", { class: "icon", text: "✖" }),
+      el("div", {}, el("strong", { text: "No bot data in this page. " }),
+        RAW ? `The server answered, but the bot export failed: ${RAW.bot_error || "unknown error"}` :
+          "Open the dashboard with the Memebot Dashboard shortcut, which fetches fresh data first.")));
+  return;
+}
+const B = RAW.bot, NOW = Date.now() / 1000, SOLUSD = num(B.sol_usd) ? B.sol_usd : null;
+let mode = B.mode === "live" ? "live" : "paper";
+const usdOf = (sol) => (SOLUSD != null && num(sol) ? sol * SOLUSD : null);
+
+function render() {
+  redraws.length = 0;
+  hideTip();
+  const M = B.modes[mode], L = B.limits, H = RAW.logs || {}, C = RAW.container || {};
+  const running = C.state === "running";
+  const lastScan = B.activity && B.activity.last_scan_ts;
+
+  // header
+  const head = el("header", { class: "top" },
+    el("h1", { text: "Memebot" }),
+    el("span", { class: `pill ${B.mode}`, text: B.mode === "live" ? "● LIVE · real money" : "PAPER · simulated" }),
+    el("span", { class: "status" }, el("span", { class: `dot ${running ? "good" : "critical"}` }),
+      running ? `Running · ${C.status || ""}` : `Not running (${C.state || "unknown"})`),
+    el("span", { class: "status" }, el("span", { class: `dot ${!lastScan ? "muted" : RAW.collected_at - lastScan < 600 ? "good" : "warning"}` }),
+      `Last scan ${fAgo(lastScan, RAW.collected_at)}`),
+    el("span", { class: "spacer" }),
+    el("span", { class: "meta", text: `Data from ${fTime(RAW.collected_at)}${SOLUSD ? ` · SOL $${SOLUSD.toFixed(2)}` : ""}` }));
+  const themeBtn = el("button", { class: "btn", type: "button", text: `Theme: ${theme}`, onclick: () => {
+    theme = theme === "auto" ? "light" : theme === "light" ? "dark" : "auto";
+    try { localStorage.setItem("memebot-theme", theme); } catch (_) {}
+    applyTheme(); themeBtn.textContent = `Theme: ${theme}`;
+  } });
+  const seg = el("div", { class: "seg", role: "group", "aria-label": "Which trades to show" },
+    ["live", "paper"].map((md) => el("button", { type: "button", "aria-pressed": String(md === mode), text: md === "live" ? "Live trades" : "Paper trades",
+      onclick: () => { mode = md; render(); } })));
+  const controls = el("div", { class: "controls" }, seg, el("span", { class: "meta", text: mode === B.mode ? "the mode the bot is running in" : `the bot is running in ${B.mode} mode; this is its ${mode} history` }), el("span", { class: "spacer" }), themeBtn);
+
+  // banners
+  const banners = [];
+  const age = NOW - RAW.collected_at;
+  if (age > 900) banners.push(el("div", { class: "banner warning" }, el("span", { class: "icon", text: "▲" }),
+    el("div", { text: `This snapshot is ${fAgo(RAW.collected_at, NOW)}. Double-click Memebot Dashboard again for fresh numbers.` })));
+  if (M.risk.kill_switch) banners.push(el("div", { class: "banner critical" }, el("span", { class: "icon", text: "■" }),
+    el("div", {}, el("strong", { text: "Kill switch active: " }), `${M.risk.kill_switch}. No new buys until it is reset.`)));
+  if (!running) banners.push(el("div", { class: "banner critical" }, el("span", { class: "icon", text: "✖" }),
+    el("div", { text: "The bot container is not running. Nothing is being bought or sold." })));
+
+  // KPI tiles
+  const isBotMode = mode === B.mode;
+  const walletSol = mode === "paper" ? M.paper_balance_sol : (isBotMode ? B.wallet.sol : null);
+  const inCoins = M.totals.open_value_sol || 0;
+  const t = M.totals;
+  const winRate = t.closed ? (100 * t.wins) / t.closed : null;
+  const xToday = B.x.days.length ? B.x.days[B.x.days.length - 1][1] : 0;
+  const xAvg = B.x.days.length ? B.x.days.reduce((a, d) => a + d[1], 0) / B.x.days.filter((d) => d[1] > 0).length || 0 : 0;
+  const kpis = el("div", { class: "kpis" },
+    tile(mode === "live" ? "Wallet" : "Paper wallet (simulated)", num(walletSol) ? fSol(walletSol) : "–",
+      [num(walletSol) && SOLUSD ? `≈ ${fUsd(usdOf(walletSol))}` : null, inCoins ? `+ ${fSol(inCoins)} in coins` : "no coins held"].filter(Boolean).join(" · "), "", true),
+    tile("Total profit (closed trades)", fSolS(t.realized_sol), [SOLUSD ? fUsdS(usdOf(t.realized_sol)) : null, `${t.closed} closed`].filter(Boolean).join(" · "), dirClass(t.realized_sol)),
+    tile("Today (UTC)", fSolS(t.today_sol), `bought ${fSol(M.risk.spent_today_sol)} today`, dirClass(t.today_sol)),
+    tile("Win rate", winRate == null ? "–" : `${winRate.toFixed(0)}%`, t.closed ? `${t.wins} of ${t.closed} · avg win ${fPct(t.avg_win_pct)} · avg loss ${fPct(t.avg_loss_pct)}` : "no closed trades yet"),
+    tile("Open positions", `${M.risk.open_count} of ${L.max_open_positions}`, `${fSol(M.risk.exposure_sol)} cost basis held`),
+    tile("X data today", `$${xToday.toFixed(2)}`, `cap $${B.x.cap_usd.toFixed(2)}/day · avg $${(xAvg || 0).toFixed(2)}/day`));
+
+  // charts: money
+  const eq = M.equity.map((r) => ({ t: r[0], v: r[1] + r[2], w: r[1], p: r[2] }));
+  if (isBotMode && num(walletSol)) eq.push({ t: RAW.collected_at, v: walletSol + inCoins, w: walletSol, p: inCoins, now: true });
+  const eqTip = (p) => [fSol(p.v), `${p.now ? "now" : fTime(p.t)}`, `wallet ${fSol(p.w)} · in coins ${fSol(p.p)}`, SOLUSD ? `≈ ${fUsd(usdOf(p.v))} at today's price` : ""].filter(Boolean);
+  const cEquity = card("Wallet value over time", "SOL in the wallet + current value of coins held (hourly)", {
+    chart: (box) => lineChart(box, eq, { title: "Wallet value over time", tip: eqTip, endLabel: (v) => v.toFixed(4), empty: "Recording started with this version: the first points appear within an hour." }),
+    table: () => table([{ label: "Time", get: (p) => (p.now ? "now" : fTime(p.t)) }, { label: "Total", num: 1, get: (p) => fSol(p.v) }, { label: "Wallet", num: 1, get: (p) => fSol(p.w) }, { label: "In coins", num: 1, get: (p) => fSol(p.p) }], eq.slice().reverse()),
+  });
+  const cum = [];
+  let run = 0;
+  const firstOpen = M.closed.length ? M.closed[0].opened_at : null;
+  if (M.sells.length) cum.push({ t: Math.min(firstOpen || M.sells[0][0], M.sells[0][0]) - 60, v: 0, start: true });
+  for (const [ts, pnl, reason] of M.sells) { run += pnl || 0; cum.push({ t: ts, v: run, pnl, reason }); }
+  const cCum = card("Profit over time", "Running total of closed-trade profit, in SOL", {
+    chart: (box) => lineChart(box, cum, { title: "Cumulative profit", step: true, zero: true, endLabel: (v) => fSolS(v).replace(" SOL", ""),
+      tick: (v, d) => `${sign(v)}${fixed(v, d)}`,
+      tip: (p) => p.start ? ["0 SOL", "start"] : [fSolS(p.v), fTime(p.t), `this sale ${fSolS(p.pnl)}`, p.reason || ""], empty: `No ${mode} sales yet.` }),
+    table: () => table([{ label: "Time", get: (p) => fTime(p.t) }, { label: "Sale", num: 1, dir: 1, get: (p) => p.pnl, fmt: (v) => fSolS(v) }, { label: "Running total", num: 1, dir: 1, get: (p) => p.v, fmt: (v) => fSolS(v) }, { label: "Why", get: (p) => p.reason || "" }], cum.filter((p) => !p.start).reverse()),
+  });
+  const trades = M.closed.slice(-40);
+  const cTrades = card("Profit per trade", "Each closed trade, oldest to newest", {
+    chart: (box) => columnChart(box, trades.map((p) => ({ label: p.symbol || "?", v: p.pnl_sol || 0,
+      tip: [`${fSolS(p.pnl_sol)} (${fPct(p.pnl_pct)})`, `${p.symbol || "?"} · closed ${fTime(p.closed_at)}`, `held ${fDur(p.hold_min)} · peak ${fPct(p.peak_pct)}`, p.exit_reason || ""] })),
+      { title: "Profit per trade", signed: true, tick: (v, d) => `${sign(v)}${fixed(v, d)}`, empty: `No closed ${mode} trades yet.` }),
+    table: () => tradeTable(M.closed.slice().reverse()),
+  });
+  const days = M.daily_pnl.slice(-30);
+  const cDaily = card("Profit per day", "Closed-trade profit by UTC day, in SOL", {
+    chart: (box) => columnChart(box, days.map(([d, v]) => ({ label: d.slice(5), v, tip: [fSolS(v), d] })),
+      { title: "Daily profit", signed: true, tick: (v, dd) => `${sign(v)}${fixed(v, dd)}`, empty: `No ${mode} sales yet.` }),
+    table: () => table([{ label: "Day (UTC)", get: (r) => r[0] }, { label: "Profit", num: 1, dir: 1, get: (r) => r[1], fmt: (v) => fSolS(v) }], days.slice().reverse()),
+  });
+
+  // limits + positions
+  const meterBox = el("div");
+  meters(meterBox, [
+    { label: "Bought today", used: M.risk.spent_today_sol || 0, limit: L.max_daily_spend_sol, fmt: (v) => fSol(v, 3) },
+    { label: "Lost today (incl. open losses)", used: Math.max(0, -(M.risk.daily_pnl_sol || 0)), limit: L.daily_loss_limit_sol, fmt: (v) => fSol(v, 3), desc: "At the limit the bot stops buying until 00:00 UTC." },
+    { label: "Held in coins", used: M.risk.exposure_sol || 0, limit: L.max_total_exposure_sol, fmt: (v) => fSol(v, 3) },
+    { label: "Open positions", used: M.risk.open_count, limit: L.max_open_positions, fmt: (v) => String(v) },
+    { label: "Total loss (kill switch)", used: Math.max(0, -(M.risk.total_pnl_sol || 0)), limit: L.max_total_loss_sol, fmt: (v) => fSol(v, 3), desc: "At the limit the bot stops buying for good until you reset it." },
+  ]);
+  const er = B.exit_rules;
+  const rulesNote = el("div", { class: "note", text: `Max ${fSol(L.max_trade_sol, 2)} per trade · stop-loss ${er.stop_loss_pct}% · take profit at ${er.take_profit.map((s) => "+" + s[0] + "%").join(", ")} · trailing stop ${er.trailing_drawdown_pct}% below the peak once up ${er.trailing_activate_pct}% · sells after ${er.max_hold_hours} h at most.` });
+  const cLimits = card("Safety limits", `How close the ${mode} bot is to each hard limit`, { body: [meterBox, rulesNote] });
+  const cOpen = card("Open positions", "Coins the bot holds right now", { body: table([
+    { label: "Coin", get: (p) => coinCell(p.symbol, p.mint) },
+    { label: "Bought", get: (p) => fTime(p.opened_at) },
+    { label: "Cost", num: 1, get: (p) => fSol(p.cost_sol) },
+    { label: "Now", num: 1, dir: 1, get: (p) => p.gain_pct, fmt: (v) => fPct(v) },
+    { label: "Peak", num: 1, get: (p) => fPct(p.peak_pct) },
+    { label: "Take-profits", num: 1, get: (p) => `${p.tp_steps} of ${er.take_profit.length}` },
+    { label: "Stop at", num: 1, get: (p) => fPct(p.stop_pct, 0) },
+    { label: "Age", num: 1, get: (p) => fDur(p.age_min) },
+  ], M.open, "No open positions. The bot buys only when a coin passes every check twice in a row.") });
+  const cRecent = card("Recent trades", "Newest first; click a coin to open its chart", { full: true, body: tradeTable(M.closed.slice().reverse().slice(0, 25)) });
+
+  // activity
+  const A = B.activity;
+  const funnelBox = el("div");
+  hbars(funnelBox, A.funnel.map(([label, n]) => ({ label, v: n, tip: [`${fInt(n)} coins`, label, `last ${A.hours} h`] })), { fmt: fInt, empty: "No scans in the last 24 h." });
+  const cFunnel = card("What the bot looked at", `Distinct coins in the last ${A.hours} h, by how far they got · ${fInt(A.scans)} scans`, { body: funnelBox });
+  const reasonBox = el("div");
+  hbars(reasonBox, A.reasons.map(([r, n]) => {
+    const [stage, ...rest] = r.split(": ");
+    return { label: rest.join(": "), sub: `(${stage})`, v: n, tip: [`${fInt(n)} coins`, rest.join(": "), `rejected at: ${stage}`] };
+  }), { fmt: fInt, color: "var(--series-2)", empty: "No rejections recorded." });
+  const cReasons = card("Why coins were rejected", `Top reasons in the last ${A.hours} h (# = any number)`, { body: reasonBox });
+
+  // X spend + health
+  const cX = card("X data cost per day", "twitterapi.io spend, last 14 days", {
+    chart: (box) => columnChart(box, B.x.days.map(([d, v]) => ({ label: d.slice(5), v, tip: [`$${v.toFixed(2)}`, d] })),
+      { title: "X data cost per day", tick: (v, d) => `$${v.toFixed(Math.max(d, 2))}`, ref: { v: B.x.cap_usd, label: `daily cap $${B.x.cap_usd.toFixed(2)}` } }),
+    table: () => table([{ label: "Day (UTC)", get: (r) => r[0] }, { label: "Cost", num: 1, get: (r) => `$${r[1].toFixed(4)}` }], B.x.days.slice().reverse()),
+  });
+  const R = B.research, rs = R.status || {};
+  const ev = H.events || {};
+  const scanAge = num(lastScan) ? RAW.collected_at - lastScan : null;
+  const healthRows = [
+    ["Bot container", running ? "good" : "critical", running ? `running · ${C.status || ""}` : `not running (${C.state || "unknown"})`],
+    ["Last scan", scanAge == null ? "warning" : scanAge < 600 ? "good" : scanAge < 1800 ? "warning" : "critical", fAgo(lastScan, RAW.collected_at)],
+    ["Errors in the logs", (H.errors || 0) ? "critical" : "good", `${fInt(H.errors || 0)} errors · ${fInt(H.warnings || 0)} warnings`],
+    ["Failed X searches", (ev.discovery_search_failed || 0) > Math.max(3, (ev.scan_done || 0) * 0.05) ? "warning" : "good", `${fInt(ev.discovery_search_failed || 0)} of ${fInt(ev.scan_done || 0)} scans`],
+    ["Kill switch", M.risk.kill_switch ? "critical" : "good", M.risk.kill_switch ? "ACTIVE" : "off"],
+    ["Research data (7 days)", (rs.done || 0) ? "good" : "warning", `${fInt(rs.done || 0)} complete · ${fInt(rs.pending || 0)} waiting · ${fInt(rs.nodata || 0)} no price data`],
+  ];
+  const icons = { good: "✔", warning: "▲", critical: "✖" };
+  const healthList = el("ul", { class: "health" }, healthRows.map(([what, sev, detail]) =>
+    el("li", {}, el("span", { class: `icon ${sev}`, text: icons[sev], "aria-label": sev }), el("span", { class: "what", text: what }), el("span", { text: detail }))));
+  const probs = (H.recent_problems || []).slice().reverse().slice(0, 8);
+  const since = H.last_started ? Date.parse(H.last_started) / 1000 : null;
+  const logSpan = H.source === "file"
+    ? `the last ${H.hours || 24} h${H.restarts ? ` (${H.restarts} restart${H.restarts > 1 ? "s" : ""})` : ""}`
+    : (since && RAW.collected_at - since < (H.hours || 24) * 3600 ? `since the bot restarted ${fAgo(since, RAW.collected_at)}` : `last ${H.hours || 24} h`);
+  const cHealth = card("Health", `Log counts cover ${logSpan}`, { body: [healthList,
+    el("div", { class: "desc", style: "color:var(--ink-3);font-size:12px;margin:6px 0", text: probs.length ? "Latest warnings and errors" : `No warnings or errors (${logSpan}).` }),
+    probs.length ? table([{ label: "When", get: (p) => (p.ts ? fTime(Date.parse(p.ts) / 1000) : "–") }, { label: "What", get: (p) => `${p.level}: ${p.event}` }, { label: "Detail", get: (p) => p.detail || "" }], probs) : null] });
+
+  // research
+  const resBox = el("div");
+  hbars(resBox, R.stages.map((s) => ({ label: s.label, sub: `(${fInt(s.n)} coins${s.n < 20 ? ", too few" : ""})`, v: s.replay_avg || 0,
+    tip: [`${fPct(s.replay_avg)} average replay`, s.label, `${fInt(s.n)} coins · ${fPlain(s.replay_win)} would have made money`, `${fPlain(s.hit50)} hit +50% · ${fPlain(s.fell50)} fell 50%`] })),
+    { signed: true, fmt: (v) => fPct(v), empty: "No completed research yet: each coin needs 24 hours of price history." });
+  const stageTable = table([
+    { label: "Where the bot stopped them", get: (s) => s.label },
+    { label: "Coins", num: 1, get: (s) => `${fInt(s.n)}${s.n < 20 ? "*" : ""}` },
+    { label: "Replay avg", num: 1, dir: 1, get: (s) => s.replay_avg, fmt: (v) => fPct(v) },
+    { label: "Replay win", num: 1, get: (s) => fPlain(s.replay_win) },
+    { label: "Hit +50%", num: 1, get: (s) => fPlain(s.hit50) },
+    { label: "Hit +100%", num: 1, get: (s) => fPlain(s.hit100) },
+    { label: "Fell −50%", num: 1, get: (s) => fPlain(s.fell50) },
+    { label: "24 h median", num: 1, dir: 1, get: (s) => s.median_24h, fmt: (v) => fPct(v, 0) },
+  ], R.stages, "No completed research yet.");
+  const exitTable = table([
+    { label: "Exit rule", get: (s) => s.exit },
+    { label: "Sells", num: 1, get: (s) => `${fInt(s.n)}${s.n < 20 ? "*" : ""}` },
+    { label: "Price 1 h after", num: 1, dir: 1, get: (s) => s.median_1h, fmt: (v) => fPct(v, 0) },
+    { label: "24 h after", num: 1, dir: 1, get: (s) => s.median_24h, fmt: (v) => fPct(v, 0) },
+    { label: "Then rose +50%", num: 1, get: (s) => fPlain(s.hit50) },
+    { label: "Then fell −50%", num: 1, get: (s) => fPlain(s.fell50) },
+  ], R.exits, "No sells with 24 h of follow-up yet.");
+  const cResearch = card("Research: what happened next", `Every coin the bot looked at in the last ${R.days} days, followed for 24 h`, { full: true, body: [
+    el("div", { class: "desc", style: "color:var(--ink-2);font-size:13px;margin-bottom:10px", text: "If the bot had bought each coin at the moment it looked at it and used its normal exit rules, this is the average result (after 2% costs). A stage that replays much better than “bought” means that check may be blocking winners." }),
+    resBox, el("div", { style: "height:14px" }), stageTable,
+    el("h2", { style: "font-size:14px;margin:18px 0 6px", text: "After the bot sold: did it sell too early?" }), exitTable,
+    el("div", { class: "note", text: "* fewer than 20 coins: too few to act on. Replay is deliberately pessimistic (stops fill at the candle low) and can't model rug pulls that can't be sold." })] });
+
+  // strategy lab
+  const LB = B.lab;
+  const labBody = [];
+  if (!LB) {
+    labBody.push(el("div", { class: "empty", text: "The lab hasn't run yet. It runs with each weekly review (or: docker compose run --rm memebot lab)." }));
+  } else {
+    const d = LB.data || {};
+    labBody.push(el("div", { class: "note", style: "margin:0 0 10px", text: `Run ${fTime(LB.generated_at)} \u00B7 ${fInt(d.recorded || 0)} coins recorded, ${fInt(d.pool || 0)} buyable with full data${d.dead ? `, ${fInt(d.dead)} died after being seen (counted as \u2212100%)` : ""}` }));
+    if (LB.status !== "ok") {
+      labBody.push(el("div", { class: "empty", text: LB.message || "Not enough data yet." }));
+    } else {
+      const cur = LB.current || {};
+      const lineOf = (st) => (st && st.n ? `${fInt(st.n)} coins \u00B7 avg ${fPct(st.avg)} \u00B7 coin flip ${fPct(st.coinflip)}` : "no coins");
+      const funnel = el("div");
+      hbars(funnel, [
+        { label: "Ideas tested", v: LB.ideas, tip: [`${fInt(LB.ideas)} ideas`, "random variations of the filters and exit rules"] },
+        { label: "Bought enough coins to judge", v: LB.judged, tip: [`${fInt(LB.judged)} ideas`] },
+        { label: "Beat a coin flip on the older days", v: LB.beat_coinflip_train, tip: [`${fInt(LB.beat_coinflip_train)} ideas`, "many of these are luck"] },
+        { label: "Still beat it on the newest, unseen days", v: (LB.survivors || []).length, tip: [`${(LB.survivors || []).length} ideas`, "the ones worth watching"] },
+      ], { fmt: fInt, color: "var(--series-2)" });
+      labBody.push(funnel,
+        el("div", { class: "note", text: `Current rules \u2014 older days: ${lineOf(cur.train)}; newest days: ${lineOf(cur.test)}` }));
+      labBody.push(el("h2", { style: "font-size:14px;margin:16px 0 6px", text: "Ideas that held up on unseen days" }),
+        table([
+          { label: "#", num: 1, get: (s) => (LB.survivors.indexOf(s) + 1) },
+          { label: "What it changes", get: (s) => s.changes.join(" \u00B7 ") },
+          { label: "Unseen days", num: 1, dir: 1, get: (s) => s.test.avg, fmt: (v, s) => `${fPct(v)} (${s.test.n} coins)` },
+          { label: "Coin flip", num: 1, get: (s) => fPct(s.test.coinflip) },
+          { label: "Older days", num: 1, get: (s) => `${fPct(s.train.avg)} (${s.train.n})` },
+        ], LB.survivors || [], "No idea held up on the unseen days: nothing worth changing yet."));
+    }
+  }
+  const cLab = card("Strategy lab", "Thousands of rule variations replayed on recorded coins, against a coin flip", { full: true, body: labBody });
+
+  app.replaceChildren(head, controls, ...banners, kpis,
+    el("div", { class: "grid" }, cEquity, cCum, cTrades, cDaily),
+    el("div", { class: "grid" }, cLimits, cOpen, cRecent),
+    el("div", { class: "grid" }, cFunnel, cReasons, cX, cHealth),
+    el("div", { class: "grid" }, cResearch, cLab),
+    el("footer", {}, `Snapshot of the bot at ${fTime(RAW.collected_at)}. Double-click "Memebot Dashboard" on your desktop to refresh. `,
+      B.wallet && isMint(B.wallet.address) ? el("a", { href: `https://solscan.io/account/${B.wallet.address}`, target: "_blank", rel: "noopener noreferrer", text: "Bot wallet on Solscan" }) : null));
+}
+
+function tradeTable(rows) {
+  return table([
+    { label: "Coin", get: (p) => coinCell(p.symbol, p.mint) },
+    { label: "Closed", get: (p) => fTime(p.closed_at) },
+    { label: "Size", num: 1, get: (p) => fSol(p.cost_sol) },
+    { label: "Profit", num: 1, dir: 1, get: (p) => p.pnl_sol, fmt: (v) => fSolS(v) },
+    { label: "%", num: 1, dir: 1, get: (p) => p.pnl_pct, fmt: (v) => fPct(v) },
+    { label: "Peak", num: 1, get: (p) => fPct(p.peak_pct) },
+    { label: "Held", num: 1, get: (p) => fDur(p.hold_min) },
+    { label: "Why it sold", get: (p) => p.exit_reason || "" },
+  ], rows, `No closed ${mode} trades yet.`);
+}
+
+render();
+let rt;
+addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => redraws.forEach((f) => f()), 150); });
+})();
+</script>
+</body>
+</html>
